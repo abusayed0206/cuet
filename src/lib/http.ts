@@ -4,8 +4,12 @@ import type { AstroGlobal } from 'astro';
  * Mark a page as cacheable. Browsers keep it briefly; the edge cache in
  * middleware.ts keeps it for `edgeSeconds` (data only changes on new imports).
  */
-export function cachePage(Astro: AstroGlobal, edgeSeconds = 86400, browserSeconds = 300) {
-  Astro.response.headers.set('Cache-Control', `public, max-age=${browserSeconds}, s-maxage=${edgeSeconds}`);
+export function pageCacheControl(edgeSeconds = 86400, browserSeconds = 300) {
+  return `public, max-age=${browserSeconds}, s-maxage=${edgeSeconds}`;
+}
+
+export function cachePage(Astro: AstroGlobal, edgeSeconds?: number, browserSeconds?: number) {
+  Astro.response.headers.set('Cache-Control', pageCacheControl(edgeSeconds, browserSeconds));
 }
 
 export const fmt = (n: number) => n.toLocaleString('en-US');

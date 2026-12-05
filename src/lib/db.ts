@@ -87,17 +87,30 @@ export async function getStudent(id: string) {
   }
 }
 
-/** Previous/next student in the same class plus class size, in one call. */
-export async function getNeighbours(student: Student) {
-  const { data } = await apiGet<{ data: ApiStudent & { neighbours: { prev: { id: string; name: string } | null; next: { id: string; name: string } | null; class_size: number } } }>(
-    `/api/v1/students/${encodeURIComponent(student.studentid)}`,
-    { include: 'neighbours' },
-  );
-  return {
-    prev: data.neighbours.prev,
-    next: data.neighbours.next,
-    classSize: data.neighbours.class_size,
-  };
+/** Load a student page and its class navigation in one upstream request. */
+export async function getStudentPage(id: string) {
+  try {
+    const { data } = await apiGet<{
+      data: ApiStudent & {
+        neighbours: {
+          prev: { id: string; name: string } | null;
+          next: { id: string; name: string } | null;
+          class_size: number;
+        };
+      };
+    }>(`/api/v1/students/${encodeURIComponent(id)}`, { include: 'neighbours' });
+    return {
+      student: toStudent(data),
+      nb: {
+        prev: data.neighbours.prev,
+        next: data.neighbours.next,
+        classSize: data.neighbours.class_size,
+      },
+    };
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 // ---------- a class (batch + department) ----------

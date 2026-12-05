@@ -1,4 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
+import { ID_RE } from './lib/db';
+import { pageCacheControl } from './lib/http';
 
 /**
  * Edge cache for server-rendered pages. Pages opt in by sending
@@ -11,12 +13,22 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   }
 
   const key = new URL(ctx.url);
+  // Student pages render the same HTML regardless of tracking parameters.
+  const isStudentPage = ID_RE.test(key.pathname.slice(1));
+  if (isStudentPage) key.search = '';
   key.searchParams.set('__v', __BUILD_ID__);
   const cacheKey = new Request(key.href);
   const cache = (caches as unknown as { default: Cache }).default;
 
   const hit = await cache.match(cacheKey);
-  if (hit) return withSecurityHeaders(hit);
+  if (hit) {
+    const response = withSecurityHeaders(hit);
+    if (isStudentPage) {
+      response.headers.set('Cache-Control', pageCacheControl());
+      response.headers.set('X-CUET-Cache', 'HIT');
+    }
+    return response;
+  }
 
   let res: Response;
   try {
@@ -34,7 +46,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   if (res.status === 200 && /s-maxage=\d+/.test(res.headers.get('Cache-Control') ?? '')) {
     ctx.locals.cfContext?.waitUntil(cache.put(cacheKey, res.clone()));
   }
-  return withSecurityHeaders(res);
+  const response = withSecurityHeaders(res);
+  if (isStudentPage && res.status === 200) response.headers.set('X-CUET-Cache', 'MISS');
+  return response;
 });
 
 function withSecurityHeaders(res: Response) {

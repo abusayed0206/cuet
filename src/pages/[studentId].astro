@@ -1,16 +1,16 @@
 ---
 import Base from '../layouts/Base.astro';
 import Crumbs from '../components/Crumbs.astro';
-import { ID_RE, cleanName, getNeighbours, getStudent, meritLabel, meritText } from '../lib/db';
+import { ID_RE, cleanName, getStudentPage, meritLabel, meritText } from '../lib/db';
 import { deptByCode, deptLabel } from '../lib/departments';
 import { cachePage, sessionLabel } from '../lib/http';
 
 const id = Astro.params.studentId ?? '';
 if (!ID_RE.test(id)) return Astro.rewrite('/404');
 
-const student = await getStudent(id);
-if (!student) return Astro.rewrite('/404');
-const nb = await getNeighbours(student);
+const page = await getStudentPage(id);
+if (!page) return Astro.rewrite('/404');
+const { student, nb } = page;
 
 cachePage(Astro);
 const batch = student.batch;
